@@ -396,16 +396,18 @@ def generate_flashcards(text):
 # PRACTICE EXAM GENERATION
 # ==================================================
 
+
 def generate_local_questions(text, question_count=5):
 
     sentences = re.split(
         r"(?<=[.!?])\s+",
-        text
+        clean_text(text)
     )
 
-    keywords = list(set(get_keywords(text)))
+    all_keywords = get_keywords(text)
+    keyword_frequency = Counter(all_keywords)
 
-    if len(keywords) < 4:
+    if len(keyword_frequency) < 4:
         return []
 
     questions = []
@@ -414,8 +416,14 @@ def generate_local_questions(text, question_count=5):
     for sentence in sentences:
 
         sentence = sentence.strip()
+        words = sentence.split()
 
-        if len(sentence.split()) < 8:
+        if len(words) < 8 or len(words) > 45:
+            continue
+
+        sentence_key = sentence.lower()
+
+        if sentence_key in seen_sentences:
             continue
 
         sentence_keywords = get_keywords(sentence)
@@ -423,18 +431,24 @@ def generate_local_questions(text, question_count=5):
         if not sentence_keywords:
             continue
 
+        answer_candidates = [
+            word for word in sentence_keywords
+            if len(word) >= 4
+        ]
+
+        if not answer_candidates:
+            continue
+
         answer = max(
-            sentence_keywords,
+            answer_candidates,
             key=lambda word: (
-                keywords.count(word),
+                keyword_frequency[word],
                 len(word)
             )
         )
 
-        if sentence.lower() in seen_sentences:
+        if keyword_frequency[answer] < 2:
             continue
-
-        seen_sentences.add(sentence.lower())
 
         question_text = re.sub(
             rf"\b{re.escape(answer)}\b",
@@ -444,25 +458,47 @@ def generate_local_questions(text, question_count=5):
             flags=re.IGNORECASE
         )
 
-        distractors = [
-            word for word in keywords
-            if word != answer
-        ]
+        if question_text == sentence:
+            continue
 
-        distractors = list(set(distractors))
+        distractors = [
+            word for word in keyword_frequency
+            if word != answer
+            and len(word) >= 4
+            and word.isalpha()
+        ]
 
         if len(distractors) < 3:
             continue
 
-        options = random.sample(distractors, 3)
-        options.append(answer)
+        distractors.sort(
+            key=lambda word: abs(
+                keyword_frequency[word]
+                - keyword_frequency[answer]
+            )
+        )
+
+        candidate_pool = distractors[:min(12, len(distractors))]
+
+        selected_distractors = random.sample(
+            candidate_pool,
+            3
+        )
+
+        options = selected_distractors + [answer]
         random.shuffle(options)
 
         questions.append({
             "question": question_text,
             "options": options,
-            "answer": answer
+            "answer": answer,
+            "explanation": (
+                f"The original sentence identifies "
+                f"{answer} as the correct term."
+            )
         })
+
+        seen_sentences.add(sentence_key)
 
         if len(questions) >= question_count:
             break
