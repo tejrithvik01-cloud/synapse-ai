@@ -150,8 +150,21 @@ def get_keywords(text):
         if word not in STOP_WORDS and len(word) >= 4
     ]
 
+def join_wrapped_lines(text):
+    joined = []
+    for line in text.split("\n"):
+        continues = joined and (
+            re.match(r"[a-z(]", line)
+            or re.search(r"(,|\(|\b(a|an|the|of|to|and|or|in|is|are|with))$", joined[-1])
+        )
+        if continues:
+            joined[-1] += " " + line
+        else:
+            joined.append(line)
+    return "\n".join(joined)
 
 def split_sentences(text):
+    text = join_wrapped_lines(text)
     text = re.sub(r"(?<=[.!?])(?=[A-Z0-9])", " ", text)
     parts = re.split(r"(?<=[.!?])\s+|\n+", text)
     result = []
@@ -183,50 +196,26 @@ def log_activity(message):
 
 
 def extract_definition_pairs(text, limit=80):
-    """
-    Extract only explicit definition patterns. This is deliberately
-    conservative because local Python cannot infer arbitrary meanings.
-    """
+    pairs, seen = [], set()
     patterns = [
-        r"(?P<term>[A-Z][A-Za-z0-9\s\-\(\)]{1,55}?)\s+is defined as\s+(?P<definition>[^.!?]{12,240})",
-        r"(?P<term>[A-Z][A-Za-z0-9\s\-\(\)]{1,55}?)\s+refers to\s+(?P<definition>[^.!?]{12,240})",
-        r"(?P<term>[A-Z][A-Za-z0-9\s\-\(\)]{1,55}?)\s+is the process of\s+(?P<definition>[^.!?]{12,240})",
-        r"(?P<term>[A-Z][A-Za-z0-9\s\-\(\)]{1,55}?)\s+is a measure of\s+(?P<definition>[^.!?]{12,240})",
-        r"(?P<term>[A-Z][A-Za-z0-9\s\-\(\)]{1,55}?)\s+is the amount of\s+(?P<definition>[^.!?]{12,240})",
-        r"(?P<term>[A-Z][A-Za-z0-9\s\-\(\)]{1,55}?)\s+are defined as\s+(?P<definition>[^.!?]{12,240})",
-        r"(?P<term>[A-Z][A-Za-z0-9\s\-\(\)]{1,55}?)\s+refers to the\s+(?P<definition>[^.!?]{12,240})"
+        r"^(.{3,60}?)\s+(?:is defined as|are defined as|refers to|is(?= (?:the process|a measure|the amount) of))\s+(.+)$",
+        r"^(.{3,60}?)(?:\s+[-–—]\s+|:\s+)(.+)$",  # slide style: Term - meaning
     ]
-
-    pairs = []
-    seen = set()
-
-    for pattern in patterns:
-        for match in re.finditer(pattern, text, re.IGNORECASE):
-            term = re.sub(r"\s+", " ", match.group("term")).strip(" ,:;-")
-            definition = re.sub(r"\s+", " ", match.group("definition")).strip(" ,:;-")
-
-            term_words = term.split()
-            if not term or len(term_words) > 7 or len(term) > 65:
+    for line in join_wrapped_lines(text).split("\n"):
+        line = re.sub(r"\b(\w+)( \1\b)+", r"\1", line.strip(" •▪●\t"))
+        for pattern in patterns:
+            match = re.match(pattern, line, re.IGNORECASE)
+            if not match:
                 continue
-            if len(definition.split()) < 4:
-                continue
-            if term.lower() in STOP_WORDS:
-                continue
-
-            key = term.lower()
-            if key in seen:
-                continue
-
-            seen.add(key)
-            pairs.append({
-                "term": term,
-                "definition": definition[0].upper() + definition[1:] if definition else definition
-            })
-
-            if len(pairs) >= limit:
-                return pairs
-
-    return pairs
+            term = match.group(1).strip()
+            definition = match.group(2).strip(" .")
+            vague = re.match(r"(the|it|this|these|to|example)\b", term, re.IGNORECASE)
+            if (not vague and len(term.split()) <= 6 and len(definition.split()) >= 4
+                    and term.lower() not in seen):
+                seen.add(term.lower())
+                pairs.append({"term": term, "definition": definition[0].upper() + definition[1:]})
+            break
+    return pairs[:limit]
 
 
 # ============================================================
@@ -595,7 +584,7 @@ st.sidebar.caption("Your personal study workspace")
 
 page = st.sidebar.radio(
     "Navigation",
-    ["Dashboard", "My Materials", "Summaries", "Flashcards", "Practice Exams"]
+    ["Dashboard", "My Materials", "Summaries", "Flashcards", "Practice Questions"]
 )
 
 st.sidebar.divider()
@@ -617,7 +606,7 @@ if page == "Dashboard":
     col1.metric("Documents", len(st.session_state.documents))
     col2.metric("Flashcards", total_cards)
     col3.metric("Need review", review)
-    col4.metric("Practice exams", len(st.session_state.exam_history))
+    col4.metric("Practice Questions", len(st.session_state.exam_history))
 
     st.subheader("Recent Activity")
     if st.session_state.activity_log:
@@ -954,11 +943,11 @@ elif page == "Flashcards":
 
 
 # ============================================================
-# PRACTICE EXAMS
+# Practice Questions
 # ============================================================
 
-elif page == "Practice Exams":
-    st.title("Practice Exams")
+elif page == "Practice Questions":
+    st.title("Practice Questions")
     st.write(
         "Questions are built from explicit definitions in your PDF and "
         "calculation patterns the local generator can safely recognize."
