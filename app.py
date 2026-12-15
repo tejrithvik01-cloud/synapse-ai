@@ -385,37 +385,6 @@ def generate_local_summary(text, length="Medium"):
         "terms": definition_pairs[:8]
     }
 
-    sizes = {"Short": 5, "Medium": 10, "Detailed": 18}
-    target = sizes.get(length, 10)
-
-    ranked = sorted(scored, key=lambda item: item[2], reverse=True)
-    selected = []
-
-    for candidate in ranked:
-        _, sentence, score, words = candidate
-
-        # Avoid selecting sentences that repeat most of an existing point.
-        redundant = False
-        for existing in selected:
-            overlap = len(words & existing[3]) / max(1, len(words | existing[3]))
-            if overlap > 0.58:
-                redundant = True
-                break
-        if not redundant:
-            selected.append(candidate)
-
-        if len(selected) >= target:
-            break
-
-    selected.sort(key=lambda item: item[0])
-
-    definition_pairs = extract_definition_pairs(text, limit=12)
-    key_terms = definition_pairs[:8]
-
-    return {
-        "points": [item[1] for item in selected],
-        "terms": key_terms
-    }
 
 
 # ============================================================
@@ -667,14 +636,27 @@ def generate_local_questions(text, question_count=10):
     random.shuffle(questions)
     return questions[:question_count]
 def ask_gemini(text, task):
+    import time
     from google import genai
+    from google.genai import errors
+
     client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-    response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=f"{task}\nUse only facts from these notes. Return a JSON list.\n\nNOTES:\n{text[:100000]}",
-        config={"response_mime_type": "application/json"},
-    )
-    return json.loads(response.text)
+
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=f"{task}\nUse only facts from these notes. Return a JSON list.\n\nNOTES:\n{text[:100000]}",
+                config={"response_mime_type": "application/json"},
+            )
+
+            return json.loads(response.text)
+
+        except errors.ServerError as error:
+            if error.code != 503 or attempt == 2:
+                raise
+
+            time.sleep(2 ** (attempt + 1))
 
 
 def ai_flashcards(text):
