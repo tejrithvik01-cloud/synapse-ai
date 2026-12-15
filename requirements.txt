@@ -2,3 +2,5 @@ streamlit
 pypdf
 
 supabase
+
+google-genai
