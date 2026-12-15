@@ -606,6 +606,17 @@ def ai_questions(text, count):
         st.warning(f"AI didn't work, so I used the basic generator. ({error})")
         return generate_local_questions(text, count)
 
+def ai_summary(text, length):
+    count = {"Short": 5, "Medium": 10, "Detailed": 18}[length]
+    try:
+        points = ask_gemini(text, f"Summarize these lecture notes as {count} clear key points. "
+                                  "Each item is a plain string in complete sentences.")
+        return {"points": points, "terms": []}
+    except Exception as error:
+        st.warning(f"AI didn't work, so I used the basic summary. ({error})")
+        return generate_local_summary(text, length)
+
+    
 # ============================================================
 # SIDEBAR NAVIGATION
 # ============================================================
