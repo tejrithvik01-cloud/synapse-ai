@@ -1,39 +1,24 @@
 # Synapse AI 🧠
 
-**Your personal AI-powered study assistant.**
-
-This is a web based application which allows students to convert their course material into something useful to study with.
-
-## 🚀 Live Demo
-
-[Try Synapse AI](https://synapse-ai-study.streamlit.app)
+A study app that turns lecture PDFs into summaries, flashcards and practice questions.
 
 ## Features
+- **PDF upload:** pulls the text out of your notes
+- **AI summaries:** key points from your material
+- **AI flashcards:** rate cards as "Know it" or "Review again"
+- **Practice questions:** multiple choice with explanations
+- **Saved progress:** stays after you refresh
+- **Backup mode:** a basic local generator takes over if the AI fails
 
-- **PDF Upload**: Ability to upload a pdf and get the text out of it.
-- **Summaries**: Summarise what was in the document.
-- **Flashcards**: Create flashcards from the information.
-- **Practice Exams**: Make multiple choice questions.
-- **Dashboard**: Keep track of all of the above.
+## Tech stack
+Python, Streamlit, Supabase, Gemini API, pypdf, regular expressions
 
-## 🛠️ Tech stack
+## What I learned
+- My progress reset because it was only stored in the session, so I saved it to a Supabase database.
+- I kept API keys in Streamlit secrets and out of GitHub.
+- Debugging deployment errors, like missing libraries and keys.
 
-- Python
-- Streamlit
-- PyPDF
-- Regular Expressions
+## Status
+The live app is private for now, since it doesn't have user accounts yet. Next up: logins and retrying missed questions.
 
-## 📌 Where am i at?
-
-This is the first version that is being released publicly.
-
-It does all the above but it’s done locally. Plans for an AI powered api integration and other features.
-
-## 🎯 What am i trying to achieve?
-
-- Make studying more efficient.
-- Help students organise their course material better.
-- To make it easy to use for active recall.
-- Look at some practical uses for AI in education.
-
-## 👨‍💻 Built as personal project!
+Built as a personal project, with help from AI.
