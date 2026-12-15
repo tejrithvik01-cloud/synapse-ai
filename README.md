@@ -1,24 +1,40 @@
 # Synapse AI 🧠
 
-A study app that turns lecture PDFs into summaries, flashcards and practice questions.
+A study assistant that transforms lecture PDFs into summaries, flashcards, and practice questions.
 
 ## Features
-- **PDF upload:** pulls the text out of your notes
-- **AI summaries:** key points from your material
-- **AI flashcards:** rate cards as "Know it" or "Review again"
-- **Practice questions:** multiple choice with explanations
-- **Saved progress:** stays after you refresh
-- **Backup mode:** a basic local generator takes over if the AI fails
 
-## Tech stack
-Python, Streamlit, Supabase, Gemini API, pypdf, regular expressions
+- **PDF Upload:** Extracts text from lecture notes and study materials.
+- **AI Summaries:** Generates concise summaries highlighting key concepts.
+- **AI Flashcards:** Creates interactive flashcards with "Know it" and "Review again" options.
+- **Practice Questions:** Generates multiple-choice questions with explanations.
+- **Saved Progress:** Stores study progress so it persists between sessions.
+- **Backup Mode:** Uses a local content-based generator when AI services are unavailable.
 
-## What I learned
-- My progress reset because it was only stored in the session, so I saved it to a Supabase database.
-- I kept API keys in Streamlit secrets and out of GitHub.
-- Debugging deployment errors, like missing libraries and keys.
+## Tech Stack
 
-## Status
-The live app is private for now, since it doesn't have user accounts yet. Next up: logins and retrying missed questions.
+Python, Streamlit, Supabase, Gemini API, pypdf, Regular Expressions
+
+## What I Learned
+
+- Implementing persistent storage with Supabase instead of relying on temporary session data.
+- Managing API keys securely through Streamlit Secrets.
+- Integrating AI APIs into a Python application.
+- Building PDF text extraction and processing workflows.
+- Debugging deployment issues, including missing dependencies and configuration errors.
+
+## Project Status
+
+The core application is functional. User authentication and account-based study spaces are planned for future development.
+
+## Live Demo
+
+[Try Synapse AI](https://synapse-ai-study.streamlit.app)
+
+## Source Code
+
+[View on GitHub](https://github.com/tejrithvik01-cloud/synapse-ai)
+
+---
 
 Built as a personal project, with help from AI.
