@@ -573,7 +573,38 @@ def generate_local_questions(text, question_count=10):
 
     random.shuffle(questions)
     return questions[:question_count]
+def ask_gemini(text, task):
+    from google import genai
+    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+    response = client.models.generate_content(
+        model="gemini-3.8-flash",
+        contents=f"{task}\nUse only facts from these notes. Return a JSON list.\n\nNOTES:\n{text[:100000]}",
+        config={"response_mime_type": "application/json"},
+    )
+    return json.loads(response.text)
 
+
+def ai_flashcards(text):
+    try:
+        items = ask_gemini(text, "Write 20 study flashcards. Each item has keys: question, answer.")
+        return [{"id": f"ai_{i}", "question": c["question"], "answer": c["answer"], "kind": "AI"}
+                for i, c in enumerate(items)]
+    except Exception as error:
+        st.warning(f"AI didn't work, so I used the basic generator. ({error})")
+        return generate_flashcards(text)
+
+
+def ai_questions(text, count):
+    try:
+        items = ask_gemini(text, f"Write {count} multiple-choice questions. Each item has keys: "
+                                 "question, options (4 strings), answer (exactly matching one option), explanation.")
+        questions = [{**q, "type": "AI"} for q in items if q["answer"] in q["options"]]
+        for q in questions:
+            random.shuffle(q["options"])
+        return questions[:count]
+    except Exception as error:
+        st.warning(f"AI didn't work, so I used the basic generator. ({error})")
+        return generate_local_questions(text, count)
 
 # ============================================================
 # SIDEBAR NAVIGATION
@@ -743,7 +774,7 @@ elif page == "Summaries":
         if st.button("Generate Summary", type="primary"):
             source_text = st.session_state.documents[selected_document]["text"]
             with st.spinner("Selecting the most informative sentences..."):
-                summary = generate_local_summary(source_text, summary_length)
+                summary = ai_summary(source_text, summary_length)
 
             st.session_state.summaries[selected_document] = {
                 "summary": summary,
@@ -780,10 +811,7 @@ elif page == "Summaries":
                     st.markdown(f"**{item['term']}**")
                     st.write(item["definition"])
 
-            st.caption(
-                "This is an extractive summary. It selects and organizes source sentences. "
-                "It does not independently verify or explain the material."
-            )
+            st.caption("AI summaries can contain mistakes. Check them against your notes.")
 
 
 # ============================================================
@@ -807,7 +835,7 @@ elif page == "Flashcards":
 
         if st.button("Generate Flashcards", type="primary"):
             source_text = st.session_state.documents[selected_document]["text"]
-            cards = generate_flashcards(source_text)
+            cards = ai_flashcards(source_text)
 
             st.session_state.flashcards = cards
             st.session_state.flashcard_document = selected_document
@@ -971,7 +999,7 @@ elif page == "Practice Questions":
             source_text = st.session_state.documents[selected_document]["text"]
 
             with st.spinner("Building questions from your material..."):
-                questions = generate_local_questions(source_text, question_count)
+                questions = ai_questions(source_text, question_count)
 
             st.session_state.exam_questions = questions
             st.session_state.exam_answers = {}
