@@ -15,7 +15,7 @@ from pypdf import PdfReader
 # PAGE CONFIGURATION
 # ============================================================
 
-st.set_page_config(
+st.set_page_config( 
     page_title="Synapse AI",
     page_icon="🧠",
     layout="wide"
@@ -62,27 +62,120 @@ for key, value in DEFAULTS.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
-db = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
-ROW_ID = "me"
+if "db" not in st.session_state:
+    st.session_state.db = create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_PUBLISHABLE_KEY"]
+    )
+
+db = st.session_state.db
+
+
+if "user_id" not in st.session_state:
+    st.title("🧠 Synapse AI")
+    st.subheader("Welcome")
+
+    login_tab, signup_tab = st.tabs(["Log In", "Create Account"])
+
+    with login_tab:
+        with st.form("login_form"):
+            email = st.text_input("Email")
+            password = st.text_input("Password", type="password")
+            login = st.form_submit_button("Log In")
+
+        if login:
+            try:
+                response = db.auth.sign_in_with_password({
+                    "email": email,
+                    "password": password
+                })
+
+                if response.user and response.session:
+                    st.session_state.user_id = str(response.user.id)
+                    st.rerun()
+                else:
+                    st.error("Login failed. Please try again.")
+
+            except Exception as e:
+                st.error(f"Login error: {e}")
+
+    with signup_tab:
+        with st.form("signup_form"):
+            new_email = st.text_input("Email", key="signup_email")
+            new_password = st.text_input(
+                "Password",
+                type="password",
+                key="signup_password"
+            )
+            signup = st.form_submit_button("Create Account")
+
+        if signup:
+            try:
+                response = db.auth.sign_up({
+                    "email": new_email,
+                    "password": new_password
+                })
+
+                if response.user and response.session:
+                    st.session_state.user_id = str(response.user.id)
+                    st.rerun()
+                elif response.user:
+                    st.success("Check your email to confirm your account.")
+                else:
+                    st.error("Account creation failed.")
+
+            except Exception:
+                st.error("Could not create your account. Please try again.")
+
+    st.stop()
+
+ROW_ID = st.session_state.get("user_id")
 
 def save_progress():
+    if not ROW_ID:
+        return
+
     data = {key: st.session_state[key] for key in DEFAULTS}
     snapshot = json.dumps(data, sort_keys=True, default=str)
+
     if snapshot != st.session_state.get("last_saved"):
-        db.table("app_state").upsert({"id": ROW_ID, "data": data}).execute()
-        st.session_state.last_saved = snapshot
+        try:
+            db.table("app_state").upsert({
+                "id": ROW_ID,
+                "data": data
+            }).execute()
+
+            st.session_state.last_saved = snapshot
+
+        except Exception as e:
+            st.error(f"Could not save progress: {e}")
 
 if "loaded" not in st.session_state:
-    rows = db.table("app_state").select("data").eq("id", ROW_ID).execute().data
-    if rows:
-        for key, value in rows[0]["data"].items():
-            st.session_state[key] = value
-        answers = st.session_state.exam_answers
-        st.session_state.exam_answers = (
-            {int(k): v for k, v in answers.items()}
-            if st.session_state.exam_submitted else {}
+    try:
+        rows = (
+            db.table("app_state")
+            .select("data")
+            .eq("id", ROW_ID)
+            .execute()
+            .data
         )
-    st.session_state.loaded = True
+
+        if rows:
+            for key, value in rows[0]["data"].items():
+                if key in DEFAULTS:
+                    st.session_state[key] = value
+
+            answers = st.session_state.exam_answers
+            st.session_state.exam_answers = (
+                {int(k): v for k, v in answers.items()}
+                if st.session_state.exam_submitted else {}
+            )
+
+        st.session_state.loaded = True
+
+    except Exception as e:
+        st.error(f"Could not load your saved progress: {e}")
+        st.stop()
 
 save_progress()
 
@@ -631,6 +724,12 @@ page = st.sidebar.radio(
 
 st.sidebar.divider()
 st.sidebar.caption("Local processing is active. AI API integration can be added later.")
+
+if st.sidebar.button("Log Out"):
+    db.auth.sign_out()
+    for key in ["user_id", "loaded", "last_saved", "db"]:
+        st.session_state.pop(key, None)
+    st.rerun()
 
 
 # ============================================================
