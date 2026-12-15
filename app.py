@@ -69,8 +69,10 @@ def save_progress():
     data = {key: st.session_state[key] for key in DEFAULTS}
     snapshot = json.dumps(data, sort_keys=True, default=str)
     if snapshot != st.session_state.get("last_saved"):
-        db.table("app_state").upsert({"id": ROW_ID, "data": data}).execute()
-        st.session_state.last_saved = snapshot
+        db.table("app_state").upsert({
+    "id": ROW_ID,
+    "data": data
+}).execute()
 
 if "loaded" not in st.session_state:
     rows = db.table("app_state").select("data").eq("id", ROW_ID).execute().data
